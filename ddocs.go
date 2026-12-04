@@ -447,7 +447,8 @@ func main() {
 	if err != nil {
 		die("%v", err)
 	}
-	md, ids := htmlToMD(page)
+	base := "https://devdocs.io/" + doc.Slug + "/" + path
+	md, ids := htmlToMD(page, base)
 	if frag != "" && !o.full {
 		md = section(md, ids, frag)
 	}
@@ -465,7 +466,7 @@ func main() {
 }
 // ---------- html -> markdown ----------
 
-func htmlToMD(html string) (string, map[string]int) {
+func htmlToMD(html string, baseURL string) (string, map[string]int) {
 	idMarks := map[string]string{}
 	var b strings.Builder
 	type listState struct {
@@ -715,10 +716,11 @@ func htmlToMD(html string) (string, map[string]int) {
 					if text == "" {
 						text = linkHref
 					}
-					if linkHref == "" {
+					href := resolveHref(baseURL, linkHref)
+					if href == "" {
 						write(text)
 					} else {
-						write("[" + text + "](" + linkHref + ")")
+						write("[" + text + "](" + href + ")")
 					}
 					inLink = false
 					linkHref = ""
@@ -870,6 +872,29 @@ func htmlToMD(html string) (string, map[string]int) {
 		}
 	}
 	return out, ids
+}
+
+func resolveHref(baseURL, href string) string {
+	href = strings.TrimSpace(href)
+	if href == "" {
+		return ""
+	}
+	l := strings.ToLower(href)
+	if strings.HasPrefix(l, "http://") || strings.HasPrefix(l, "https://") || strings.HasPrefix(l, "mailto:") || strings.HasPrefix(l, "data:") {
+		return href
+	}
+	if baseURL == "" {
+		return href
+	}
+	b, err := url.Parse(baseURL)
+	if err != nil {
+		return href
+	}
+	r, err := url.Parse(href)
+	if err != nil {
+		return href
+	}
+	return b.ResolveReference(r).String()
 }
 
 func langFromClass(class string) string {
